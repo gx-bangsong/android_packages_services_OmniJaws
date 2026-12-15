@@ -82,6 +82,7 @@ jobs:
           path: |
             app/build/test-results/testStandaloneDebugUnitTest/
             app/build/reports/tests/testStandaloneDebugUnitTest/
+            ${{ runner.temp }}/standalone-unit-tests.log
           if-no-files-found: ignore
           retention-days: 14
 
