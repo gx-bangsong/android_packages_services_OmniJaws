@@ -48,6 +48,9 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_2
+          # API 35 emulator userdata can exceed the free space on hosted runners when left at
+          # its platform default. A 6G partition is ample for instrumented UI tests.
+          disk-size: 6G
           emulator-options: -no-window -no-audio -no-boot-anim -camera-back none -gpu swiftshader_indirect
           disable-animations: true
           script: ./gradlew --no-daemon :app:connectedStandaloneDebugAndroidTest
