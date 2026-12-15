@@ -35,7 +35,7 @@ class LifeIndexSettingsUiTest {
             activity.getString(R.string.omnijaws_life_index_add_custom)
         ).performClick()
         composeRule.onNodeWithText(
-            activity.getString(R.string.omnijaws_life_index_name)
+            activity.getString(R.string.omnijaws_life_index_create)
         ).assertExists()
     }
 }
