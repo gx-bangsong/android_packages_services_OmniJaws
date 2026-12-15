@@ -7,6 +7,7 @@ package org.omnirom.omnijaws.ui
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
@@ -33,7 +34,7 @@ class LifeIndexSettingsUiTest {
 
         composeRule.onNodeWithText(
             activity.getString(R.string.omnijaws_life_index_add_custom)
-        ).performClick()
+        ).performScrollTo().performClick()
         composeRule.onNodeWithText(
             activity.getString(R.string.omnijaws_life_index_create)
         ).assertExists()
