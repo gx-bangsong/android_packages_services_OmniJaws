@@ -10,6 +10,7 @@
 /.idea/inspectionProfiles
 .DS_Store
 /build
+/dist
 /captures
 .externalNativeBuild
 .cxx

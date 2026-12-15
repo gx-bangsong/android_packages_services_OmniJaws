@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- Declared for an explicit opt-in in Settings; permission is not requested by default. -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+
+    <application
+        android:allowBackup="true"
+        android:label="@string/standalone_app_name"
+        android:theme="@style/Theme.OmniJaws.Standalone">
+        <activity
+            android:name="org.omnirom.omnijaws.ui.LifeIndexSettingsActivity"
+            android:exported="false"
+            android:label="@string/omnijaws_life_index_settings_title" />
+        <activity
+            android:name=".standalone.StandaloneLocationPickerActivity"
+            android:exported="false"
+            android:label="@string/omnijaws_standalone_pick_city" />
+        <activity
+            android:name=".standalone.StandaloneMainActivity"
+            android:exported="true"
+            android:label="@string/standalone_app_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

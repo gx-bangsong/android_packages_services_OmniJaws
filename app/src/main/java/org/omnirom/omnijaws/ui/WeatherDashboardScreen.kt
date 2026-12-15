@@ -30,12 +30,15 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowDownward
@@ -95,6 +98,9 @@ fun WeatherDashboardScreen(
     onLocationClick: () -> Unit,
     onOpenLocationSettings: () -> Unit,
     onRequestLocationPermission: () -> Unit,
+    onSelectSavedLocation: (SavedLocation) -> Unit,
+    onFindCalendarLocationForWeather: () -> Unit,
+    onFindCalendarLocationToSave: () -> Unit,
     iconPack: String,
     iconTheme: Int,
     getConditionIcon: (Int) -> Drawable?
@@ -143,6 +149,10 @@ fun WeatherDashboardScreen(
                             iconPack = iconPack,
                             iconTheme = iconTheme,
                             getConditionIcon = getConditionIcon,
+                            onOpenSettings = onSettingsClick,
+                            onSelectSavedLocation = onSelectSavedLocation,
+                            onFindCalendarLocationForWeather = onFindCalendarLocationForWeather,
+                            onFindCalendarLocationToSave = onFindCalendarLocationToSave,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -157,19 +167,35 @@ fun WeatherDashboardScreen(
                         }
                     }
                     else -> {
-                        ErrorState(
-                            error = uiState.error,
-                            locationIssue = uiState.locationIssue,
-                            apiKeyMissing = uiState.apiKeyMissing,
-                            onRefresh = onRefresh,
-                            onSettingsClick = onSettingsClick,
-                            onOpenLocationSettings = onOpenLocationSettings,
-                            onRequestLocationPermission = onRequestLocationPermission,
-                            onPickLocation = onLocationClick,
+                        Column(
                             modifier = Modifier
-                                .fillMaxWidth()
+                                .fillMaxSize()
                                 .weight(1f)
-                        )
+                                .verticalScroll(rememberScrollState())
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            ErrorState(
+                                error = uiState.error,
+                                locationIssue = uiState.locationIssue,
+                                apiKeyMissing = uiState.apiKeyMissing,
+                                onRefresh = onRefresh,
+                                onSettingsClick = onSettingsClick,
+                                onOpenLocationSettings = onOpenLocationSettings,
+                                onRequestLocationPermission = onRequestLocationPermission,
+                                onPickLocation = onLocationClick,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 320.dp)
+                            )
+                            WeatherFeatureCards(
+                                weather = null,
+                                onOpenSettings = onSettingsClick,
+                                onSelectSavedLocation = onSelectSavedLocation,
+                                onFindCalendarLocationForWeather = onFindCalendarLocationForWeather,
+                                onFindCalendarLocationToSave = onFindCalendarLocationToSave
+                            )
+                        }
                     }
                 }
             }
@@ -369,6 +395,10 @@ private fun WeatherContent(
     iconPack: String,
     iconTheme: Int,
     getConditionIcon: (Int) -> Drawable?,
+    onOpenSettings: () -> Unit,
+    onSelectSavedLocation: (SavedLocation) -> Unit,
+    onFindCalendarLocationForWeather: () -> Unit,
+    onFindCalendarLocationToSave: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val providerName = providerDisplayName(weather.provider)
@@ -391,6 +421,16 @@ private fun WeatherContent(
                 iconPack = iconPack,
                 iconTheme = iconTheme,
                 getConditionIcon = getConditionIcon
+            )
+        }
+
+        item {
+            WeatherFeatureCards(
+                weather = weather,
+                onOpenSettings = onOpenSettings,
+                onSelectSavedLocation = onSelectSavedLocation,
+                onFindCalendarLocationForWeather = onFindCalendarLocationForWeather,
+                onFindCalendarLocationToSave = onFindCalendarLocationToSave
             )
         }
 
@@ -448,6 +488,7 @@ private fun providerDisplayName(providerId: String?): String = when (providerId)
     "2" -> stringResource(R.string.omnijaws_provider_pirate_weather)
     "3" -> stringResource(R.string.omnijaws_provider_openmeteo)
     "4" -> stringResource(R.string.omnijaws_provider_visualcrossing)
+    "5" -> stringResource(R.string.omnijaws_provider_china_weather)
     else -> providerId ?: ""
 }
 

@@ -64,6 +64,8 @@ public class Config {
                 return new OpenMeteoProvider(context);
             case "4":
                 return new VisualCrossingProvider(context);
+            case "5":
+                return new ChinaWeatherProvider(context);
             default:
                 return new OpenWeatherMapProvider(context);
         }
@@ -72,8 +74,10 @@ public class Config {
     public static String getProviderId(Context context) {
         SharedPreferences prefs = PreferenceManager
                 .getDefaultSharedPreferences(context);
+        return getProviderId(prefs.getString(PREF_KEY_PROVIDER, "1"));
+    }
 
-        String provider = prefs.getString(PREF_KEY_PROVIDER, "1");
+    public static String getProviderId(String provider) {
         switch (provider) {
             case "0":
                 return "OpenWeatherMap";
@@ -85,6 +89,8 @@ public class Config {
                 return "Open-Meteo";
             case "4":
                 return "Visual Crossing";
+            case "5":
+                return "China Weather (360, unofficial)";
             default:
                 return "OpenWeatherMap";
         }

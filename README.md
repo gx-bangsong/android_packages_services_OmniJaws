@@ -88,3 +88,35 @@ An example can be found here https://github.com/maxwen/WeatherIconSample
 Icons:
 Outline weather icon  set is used with permission from  http://emske.com/25-outline-weather-icons/
 
+
+Standalone Android app and CI
+-----------------------------
+
+The ROM/system app remains built by the existing `Android.bp` target. A separate portable Gradle
+flavor provides an independently installable standalone APK, without the ROM-only Axion or internal
+OmniJaws framework APIs:
+
+```sh
+./gradlew :app:assembleStandaloneDebug
+./gradlew :app:testStandaloneDebugUnitTest
+```
+
+The standalone flavor starts with Open-Meteo. China Weather (360) is optional, explicitly marked
+unofficial, and automatically falls back to Open-Meteo if the endpoint cannot be used. See
+`THIRD_PARTY_NOTICES.md` for endpoint, city-catalogue, and location-search notes.
+
+The provisional standalone application ID is `org.omnirom.omnijaws.standalone`; it can be replaced
+without changing the ROM package by passing `-PstandaloneApplicationId=<your.reverse.dns.id>`.
+
+Calendar place suggestions are off by default. Enabling them requests `READ_CALENDAR`; only local
+event locations and event times for the next seven days are read. Calendar event text is not sent to
+weather or search services. If an event location has not already been saved, the user must manually
+choose/search for coordinates before requesting weather or saving it.
+
+GitHub Actions runs standalone unit tests and APK builds on pushes and pull requests, and runs a
+Compose UI smoke test on an API 35 emulator. A `v*` tag builds and publishes a signed standalone APK.
+For release signing, configure repository secrets `OMNIJAWS_KEYSTORE_BASE64`,
+`OMNIJAWS_KEYSTORE_PASSWORD`, `OMNIJAWS_KEY_ALIAS`, and `OMNIJAWS_KEY_PASSWORD`. The Base64 secret
+must contain the release JKS/PKCS12 keystore. Do not commit signing keys. Releases attach the
+repository license, third-party notices, and the referenced GeometricWeatherFix license alongside
+the APK.

@@ -128,22 +128,30 @@ public class WeatherContentProvider extends ContentProvider {
             COLUMN_HOURLY_WIND_SPEED
     };
 
+    /** The ROM application's historical authority; standalone uses its own package authority. */
     public static final String AUTHORITY = "org.omnirom.omnijaws.provider";
 
-    private static final UriMatcher sUriMatcher;
-    static {
-        sUriMatcher = new UriMatcher(URI_TYPE_WEATHER);
-        sUriMatcher.addURI(AUTHORITY, "weather", URI_TYPE_WEATHER);
-        sUriMatcher.addURI(AUTHORITY, "settings", URI_TYPE_SETTINGS);
-        sUriMatcher.addURI(AUTHORITY, "control", URI_TYPE_CONTROL);
-        sUriMatcher.addURI(AUTHORITY, "hourly", URI_TYPE_HOURLY);
+    private UriMatcher mUriMatcher;
+    private Context mContext;
+
+    public static String getAuthority(Context context) {
+        return context.getPackageName() + ".provider";
     }
 
-    private Context mContext;
+    private static UriMatcher createUriMatcher(String authority) {
+        UriMatcher matcher = new UriMatcher(URI_TYPE_WEATHER);
+        matcher.addURI(authority, "weather", URI_TYPE_WEATHER);
+        matcher.addURI(authority, "settings", URI_TYPE_SETTINGS);
+        matcher.addURI(authority, "control", URI_TYPE_CONTROL);
+        matcher.addURI(authority, "hourly", URI_TYPE_HOURLY);
+        return matcher;
+    }
 
     @Override
     public boolean onCreate() {
         mContext = getContext();
+        if (mContext == null) return false;
+        mUriMatcher = createUriMatcher(getAuthority(mContext));
         sCachedWeatherInfo = Config.getWeatherData(mContext);
         return true;
     }
@@ -156,7 +164,7 @@ public class WeatherContentProvider extends ContentProvider {
             String[] selectionArgs,
             String sortOrder) {
 
-        final int projectionType = sUriMatcher.match(uri);
+        final int projectionType = mUriMatcher.match(uri);
         final MatrixCursor result = new MatrixCursor(resolveProjection(projection, projectionType));
 
         if (DEBUG) Log.i(TAG, "query: " + uri.toString());
@@ -166,7 +174,8 @@ public class WeatherContentProvider extends ContentProvider {
 
             result.newRow()
                     .add(COLUMN_ENABLED, Config.isEnabled(mContext) ? 1 : 0)
-                    .add(COLUMN_PROVIDER, Config.getProviderId(mContext))
+                    .add(COLUMN_PROVIDER, Config.getProviderId(
+                            WeatherUpdateService.getCachedProviderId(mContext)))
                     .add(COLUMN_INTERVAL, Config.getUpdateInterval(mContext))
                     .add(COLUMN_UNITS, Config.isMetric(mContext) ? 0 : 1)
                     .add(COLUMN_LOCATION, Config.isCustomLocation(mContext) ? Config.getLocationName(mContext) : "")
@@ -295,7 +304,7 @@ public class WeatherContentProvider extends ContentProvider {
 
     @Override
     public int update(Uri uri, ContentValues values, String selection, String[] selectionArgs) {
-        final int projectionType = sUriMatcher.match(uri);
+        final int projectionType = mUriMatcher.match(uri);
         if (projectionType == URI_TYPE_CONTROL) {
             if (values.containsKey(COLUMN_FORCE_REFRESH) && values.getAsBoolean(COLUMN_FORCE_REFRESH)) {
                 if (DEBUG) Log.i(TAG, "update: " + uri.toString() + " " + values);
@@ -309,15 +318,15 @@ public class WeatherContentProvider extends ContentProvider {
         if (DEBUG) Log.d(TAG, "updateCachedWeatherInfo()");
         sCachedWeatherInfo = Config.getWeatherData(context);
         context.getContentResolver().notifyChange(
-                Uri.parse("content://" + WeatherContentProvider.AUTHORITY + "/weather"), null);
+                Uri.parse("content://" + getAuthority(context) + "/weather"), null);
     }
 
     public static void notifySettingsChanged(Context context) {
         context.getContentResolver().notifyChange(
-                Uri.parse("content://" + WeatherContentProvider.AUTHORITY + "/settings"), null);
+                Uri.parse("content://" + getAuthority(context) + "/settings"), null);
         context.getContentResolver().notifyChange(
-                Uri.parse("content://" + WeatherContentProvider.AUTHORITY + "/weather"), null);
+                Uri.parse("content://" + getAuthority(context) + "/weather"), null);
         context.getContentResolver().notifyChange(
-                Uri.parse("content://" + WeatherContentProvider.AUTHORITY + "/hourly"), null);
+                Uri.parse("content://" + getAuthority(context) + "/hourly"), null);
     }
 }

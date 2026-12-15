@@ -47,17 +47,29 @@ class WeatherDashboardActivity : ComponentActivity(), OmniJawsClient.OmniJawsObs
     }
 
     private val viewModel: WeatherViewModel by viewModels()
+    private var locationPickerPurpose = LocationPickerPurpose.CURRENT
+
+    private enum class LocationPickerPurpose { CURRENT, SAVE_ONLY, CURRENT_AND_SAVE }
 
     private val locationPickerLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
+        val purpose = locationPickerPurpose
+        locationPickerPurpose = LocationPickerPurpose.CURRENT
         if (result.resultCode != RESULT_OK) return@registerForActivityResult
         val data = result.data ?: return@registerForActivityResult
         val name = data.getStringExtra(LocationPickerActivity.DATA_LOCATION_NAME)
             ?: return@registerForActivityResult
         val lat = data.getDoubleExtra(LocationPickerActivity.DATA_LOCATION_LAT, 0.0)
         val lon = data.getDoubleExtra(LocationPickerActivity.DATA_LOCATION_LON, 0.0)
-        viewModel.setLocationResult(name, lat, lon)
+        when (purpose) {
+            LocationPickerPurpose.SAVE_ONLY -> SavedLocationsStore.save(this, SavedLocation(name, lat, lon))
+            LocationPickerPurpose.CURRENT_AND_SAVE -> {
+                SavedLocationsStore.save(this, SavedLocation(name, lat, lon))
+                viewModel.setLocationResult(name, lat, lon)
+            }
+            LocationPickerPurpose.CURRENT -> viewModel.setLocationResult(name, lat, lon)
+        }
     }
 
     private val permissionLauncher = registerForActivityResult(
@@ -90,6 +102,15 @@ class WeatherDashboardActivity : ComponentActivity(), OmniJawsClient.OmniJawsObs
                     onLocationClick = { openLocationPicker() },
                     onOpenLocationSettings = { openLocationSettings() },
                     onRequestLocationPermission = { permissionLauncher.launch(LOCATION_PERMISSIONS) },
+                    onSelectSavedLocation = {
+                        viewModel.setLocationResult(it.name, it.latitude, it.longitude)
+                    },
+                    onFindCalendarLocationForWeather = {
+                        openLocationPicker(LocationPickerPurpose.CURRENT_AND_SAVE)
+                    },
+                    onFindCalendarLocationToSave = {
+                        openLocationPicker(LocationPickerPurpose.SAVE_ONLY)
+                    },
                     iconPack = uiState.iconPack,
                     iconTheme = uiState.iconTheme,
                     getConditionIcon = { viewModel.getConditionIcon(it) }
@@ -127,7 +148,10 @@ class WeatherDashboardActivity : ComponentActivity(), OmniJawsClient.OmniJawsObs
         startActivity(Intent(this, WeatherSettingsActivity::class.java))
     }
 
-    private fun openLocationPicker() {
+    private fun openLocationPicker(
+        purpose: LocationPickerPurpose = LocationPickerPurpose.CURRENT
+    ) {
+        locationPickerPurpose = purpose
         locationPickerLauncher.launch(Intent(this, LocationPickerActivity::class.java))
     }
 

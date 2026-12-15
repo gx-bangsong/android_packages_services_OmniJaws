@@ -71,6 +71,10 @@ class WeatherSettingsActivity : ComponentActivity(), OmniJawsClient.OmniJawsObse
         viewModel.onBackgroundPermissionResult()
     }
 
+    private val calendarPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted -> viewModel.onCalendarPermissionResult(granted) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -108,6 +112,20 @@ class WeatherSettingsActivity : ComponentActivity(), OmniJawsClient.OmniJawsObse
                             backgroundPermissionLauncher.launch(
                                 Manifest.permission.ACCESS_BACKGROUND_LOCATION
                             )
+                        },
+                        onCalendarSuggestionsChanged = { enabled ->
+                            if (!enabled) {
+                                viewModel.setCalendarSuggestionsEnabled(false)
+                            } else if (checkSelfPermission(Manifest.permission.READ_CALENDAR)
+                                == PackageManager.PERMISSION_GRANTED
+                            ) {
+                                viewModel.setCalendarSuggestionsEnabled(true)
+                            } else {
+                                calendarPermissionLauncher.launch(Manifest.permission.READ_CALENDAR)
+                            }
+                        },
+                        onLifeIndexSettingsClick = {
+                            startActivity(Intent(this, LifeIndexSettingsActivity::class.java))
                         }
                     )
                 }

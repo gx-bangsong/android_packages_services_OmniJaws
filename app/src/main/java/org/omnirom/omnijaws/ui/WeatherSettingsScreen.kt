@@ -25,7 +25,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.MyLocation
@@ -78,7 +80,9 @@ fun WeatherSettingsScreen(
     onPirateWeatherKeyChanged: (String) -> Unit,
     onVisualCrossingKeyChanged: (String) -> Unit,
     onRequestLocationPermission: () -> Unit,
-    onRequestBackgroundLocationPermission: () -> Unit
+    onRequestBackgroundLocationPermission: () -> Unit,
+    onCalendarSuggestionsChanged: (Boolean) -> Unit,
+    onLifeIndexSettingsClick: () -> Unit
 ) {
     AxionScaffold(
         title = stringResource(R.string.omnijaws_weather_config_title),
@@ -114,7 +118,8 @@ fun WeatherSettingsScreen(
                                 "1" to stringResource(R.string.omnijaws_provider_metnorway),
                                 "2" to stringResource(R.string.omnijaws_provider_pirate_weather),
                                 "3" to stringResource(R.string.omnijaws_provider_openmeteo),
-                                "4" to stringResource(R.string.omnijaws_provider_visualcrossing)
+                                "4" to stringResource(R.string.omnijaws_provider_visualcrossing),
+                                "5" to stringResource(R.string.omnijaws_provider_china_weather)
                             ),
                             value = state.provider,
                             onValueChange = onProviderChanged
@@ -158,6 +163,26 @@ fun WeatherSettingsScreen(
                             },
                             icon = Icons.Outlined.Update,
                             onClick = onForceUpdate
+                        )
+                    }
+                }
+
+                PreferenceGroup(title = stringResource(R.string.omnijaws_life_index_settings_title)) {
+                    item {
+                        ClickablePreference(
+                            title = stringResource(R.string.omnijaws_life_index_settings_title),
+                            summary = stringResource(R.string.omnijaws_life_index_settings_summary),
+                            icon = Icons.Outlined.Lightbulb,
+                            onClick = onLifeIndexSettingsClick
+                        )
+                    }
+                    item {
+                        SwitchPreference(
+                            title = stringResource(R.string.omnijaws_calendar_suggestions_title),
+                            summary = stringResource(R.string.omnijaws_calendar_suggestions_summary),
+                            checked = state.calendarSuggestionsEnabled,
+                            onCheckedChange = onCalendarSuggestionsChanged,
+                            icon = Icons.Outlined.Event
                         )
                     }
                 }
@@ -294,6 +319,7 @@ private fun providerLabel(value: String): String = when (value) {
     "2" -> stringResource(R.string.omnijaws_provider_pirate_weather)
     "3" -> stringResource(R.string.omnijaws_provider_openmeteo)
     "4" -> stringResource(R.string.omnijaws_provider_visualcrossing)
+    "5" -> stringResource(R.string.omnijaws_provider_china_weather)
     else -> value
 }
 

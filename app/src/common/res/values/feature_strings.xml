@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="standalone_app_name">OmniJaws Weather</string>
+
+    <string name="omnijaws_provider_china_weather">China Weather (360, unofficial)</string>
+
+    <string name="omnijaws_life_index_settings_title">Life index summary</string>
+    <string name="omnijaws_life_index_settings_summary">Local weather rules and summary wording. Nothing is sent to an AI service.</string>
+    <string name="omnijaws_life_index_summary_enabled">Show life index summary</string>
+    <string name="omnijaws_life_index_disclaimer">All indexes and summaries are calculated on this device with simple rules; they are not medical advice.</string>
+    <string name="omnijaws_life_index_empty">No enabled life indexes have data for this forecast.</string>
+    <string name="omnijaws_life_index_order">Display order</string>
+    <string name="omnijaws_life_index_add_custom">Add custom index</string>
+    <string name="omnijaws_life_index_name">Index name</string>
+    <string name="omnijaws_life_index_rule">Condition</string>
+    <string name="omnijaws_life_index_threshold">Threshold</string>
+    <string name="omnijaws_life_index_metric">Weather value</string>
+    <string name="omnijaws_life_index_operator">Comparison</string>
+    <string name="omnijaws_life_index_when_matched">Tip when condition matches</string>
+    <string name="omnijaws_life_index_when_not_matched">Tip otherwise</string>
+    <string name="omnijaws_life_index_delete">Delete custom index</string>
+    <string name="omnijaws_life_index_move_up">Move up</string>
+    <string name="omnijaws_life_index_move_down">Move down</string>
+    <string name="omnijaws_life_index_create">Create</string>
+    <string name="omnijaws_life_index_cancel">Cancel</string>
+    <string name="omnijaws_life_index_custom_default_match">Consider this weather condition in your plans.</string>
+    <string name="omnijaws_life_index_custom_default_otherwise">Conditions are within your selected range.</string>
+    <string name="omnijaws_metric_temperature">Temperature (°C)</string>
+    <string name="omnijaws_metric_feels_like">Feels-like temperature (°C)</string>
+    <string name="omnijaws_metric_humidity">Humidity (%)</string>
+    <string name="omnijaws_metric_wind_speed">Wind speed (km/h)</string>
+    <string name="omnijaws_metric_uv_index">UV index</string>
+    <string name="omnijaws_metric_visibility">Visibility (km)</string>
+    <string name="omnijaws_metric_precipitation">Precipitation likely</string>
+
+    <string name="omnijaws_life_index_clothing">Clothing</string>
+    <string name="omnijaws_life_index_clothing_cold">It feels cold; add a warm layer.</string>
+    <string name="omnijaws_life_index_clothing_mild">Comfortable-feeling temperatures for lighter layers.</string>
+    <string name="omnijaws_life_index_umbrella">Umbrella</string>
+    <string name="omnijaws_life_index_umbrella_rain">Rain or snow is expected in the forecast; consider an umbrella.</string>
+    <string name="omnijaws_life_index_umbrella_clear">No precipitation is indicated in the available forecast.</string>
+    <string name="omnijaws_life_index_uv">UV protection</string>
+    <string name="omnijaws_life_index_uv_high">UV is elevated; consider shade and sun protection.</string>
+    <string name="omnijaws_life_index_uv_low">UV is below the selected high-UV threshold.</string>
+    <string name="omnijaws_life_index_outdoor">Outdoor activity</string>
+    <string name="omnijaws_life_index_outdoor_windy">Winds are strong; choose a sheltered activity.</string>
+    <string name="omnijaws_life_index_outdoor_ok">Wind is below the selected threshold.</string>
+    <string name="omnijaws_life_index_carwash">Car wash</string>
+    <string name="omnijaws_life_index_carwash_rain">Precipitation appears in the forecast; you may want to postpone washing.</string>
+    <string name="omnijaws_life_index_carwash_ok">No precipitation is indicated in the available forecast.</string>
+
+    <string name="omnijaws_life_summary_style">Summary style</string>
+    <string name="omnijaws_life_summary_style_short">Short</string>
+    <string name="omnijaws_life_summary_style_friendly">Friendly</string>
+    <string name="omnijaws_life_summary_style_formal">Informative</string>
+    <string name="omnijaws_life_summary_style_playful">Light-hearted</string>
+    <string name="omnijaws_life_summary_style_custom">Custom template</string>
+    <string name="omnijaws_life_summary_custom_template">Custom summary template</string>
+    <string name="omnijaws_life_summary_template_help">Available placeholders: {city}, {condition}, {temperature}, {feels_like}, {tips}</string>
+    <string name="omnijaws_life_summary_template_short">{condition} · {temperature} · {tips}</string>
+    <string name="omnijaws_life_summary_template_friendly">In {city}, it is {condition} at {temperature} (feels like {feels_like}). {tips}</string>
+    <string name="omnijaws_life_summary_template_formal">{city}: {condition}, {temperature}; feels like {feels_like}. Guidance: {tips}</string>
+    <string name="omnijaws_life_summary_template_playful">{city} is serving {condition} at {temperature} (feels like {feels_like}). {tips}</string>
+
+    <string name="omnijaws_calendar_suggestions_title">Calendar place suggestions</string>
+    <string name="omnijaws_calendar_suggestions_summary">Optional: suggest locations from events in the next seven days. Calendar event locations are read on-device only and are never uploaded.</string>
+    <string name="omnijaws_calendar_suggestions_permission">Allow calendar access to show local place suggestions.</string>
+    <string name="omnijaws_calendar_suggestions_empty">No events with a location were found in the next seven days.</string>
+    <string name="omnijaws_calendar_suggestions_title_card">From your calendar</string>
+    <string name="omnijaws_calendar_suggestion_event_count">%1$d upcoming event(s)</string>
+    <string name="omnijaws_calendar_show_weather">View weather</string>
+    <string name="omnijaws_calendar_save_place">Save place</string>
+    <string name="omnijaws_calendar_privacy_note">Suggestions use only the location field of local calendar events. Event details stay on this device. To look up an unmatched place, choose or search for it manually; event text is never sent to the search service.</string>
+    <string name="omnijaws_saved_places">Saved places</string>
+    <string name="omnijaws_saved_place_added">Place saved</string>
+    <string name="omnijaws_saved_place_limit">You can save up to 12 places.</string>
+
+    <string name="omnijaws_standalone_settings">Settings</string>
+    <string name="omnijaws_standalone_refresh">Refresh</string>
+    <string name="omnijaws_standalone_search_location">Search for a place</string>
+    <string name="omnijaws_standalone_current_location">Use device location</string>
+    <string name="omnijaws_standalone_pick_city">Choose a city</string>
+    <string name="omnijaws_standalone_provider">Weather source</string>
+    <string name="omnijaws_standalone_provider_openmeteo">Open-Meteo</string>
+    <string name="omnijaws_standalone_provider_china">China Weather (360, unofficial; falls back to Open-Meteo)</string>
+    <string name="omnijaws_standalone_unofficial_note">The 360 source is unofficial and may change without notice.</string>
+    <string name="omnijaws_standalone_fallback_note">The unofficial 360 source was unavailable; this forecast came from Open-Meteo.</string>
+    <string name="omnijaws_standalone_load_error">Weather could not be loaded. Check your connection or choose another source.</string>
+    <string name="omnijaws_standalone_permission">Grant location permission to use the current location, or search for a city.</string>
+    <string name="omnijaws_standalone_daily_forecast">7-day forecast</string>
+    <string name="omnijaws_standalone_current_conditions">Current conditions</string>
+    <string name="omnijaws_standalone_search_hint">City or location name</string>
+    <string name="omnijaws_standalone_search">Search</string>
+    <string name="omnijaws_standalone_use_place">Use this place</string>
+    <string name="omnijaws_standalone_remove">Remove</string>
+</resources>

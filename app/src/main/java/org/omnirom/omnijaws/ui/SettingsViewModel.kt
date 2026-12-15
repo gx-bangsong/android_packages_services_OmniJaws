@@ -57,7 +57,9 @@ data class SettingsUiState(
     val isUpdating: Boolean = false,
     val iconPacks: List<IconPackItem> = emptyList(),
     val hasLocationPermission: Boolean = false,
-    val hasBackgroundLocationPermission: Boolean = false
+    val hasBackgroundLocationPermission: Boolean = false,
+    val calendarSuggestionsEnabled: Boolean = false,
+    val hasCalendarPermission: Boolean = false
 )
 
 class SettingsViewModel(application: Application) : AndroidViewModel(application) {
@@ -73,6 +75,11 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             val state = withContext(Dispatchers.IO) {
                 val prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(ctx)
+                val hasCalendarPermission = CalendarLocationSuggestionReader.hasPermission(ctx)
+                val calendarEnabled = prefs.getBoolean(PREF_KEY_CALENDAR_SUGGESTIONS, false)
+                if (calendarEnabled && !hasCalendarPermission) {
+                    prefs.edit().putBoolean(PREF_KEY_CALENDAR_SUGGESTIONS, false).apply()
+                }
                 SettingsUiState(
                     enabled = Config.isEnabled(ctx),
                     provider = prefs.getString(Config.PREF_KEY_PROVIDER, "1") ?: "1",
@@ -90,7 +97,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                     isUpdating = _uiState.value.isUpdating,
                     iconPacks = loadIconPacks(),
                     hasLocationPermission = hasLocationPermission(),
-                    hasBackgroundLocationPermission = hasBackgroundLocationPermission()
+                    hasBackgroundLocationPermission = hasBackgroundLocationPermission(),
+                    calendarSuggestionsEnabled = calendarEnabled && hasCalendarPermission,
+                    hasCalendarPermission = hasCalendarPermission
                 )
             }
             _uiState.value = state
@@ -139,6 +148,23 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         prefs.edit().putBoolean(Config.PREF_KEY_CUSTOM_LOCATION, enabled).apply()
         _uiState.value = _uiState.value.copy(customLocation = enabled)
         scheduleUpdate()
+    }
+
+    fun setCalendarSuggestionsEnabled(enabled: Boolean) {
+        val permissionGranted = CalendarLocationSuggestionReader.hasPermission(ctx)
+        val value = enabled && permissionGranted
+        androidx.preference.PreferenceManager.getDefaultSharedPreferences(ctx).edit()
+            .putBoolean(PREF_KEY_CALENDAR_SUGGESTIONS, value)
+            .apply()
+        _uiState.value = _uiState.value.copy(
+            calendarSuggestionsEnabled = value,
+            hasCalendarPermission = permissionGranted
+        )
+    }
+
+    fun onCalendarPermissionResult(granted: Boolean) {
+        _uiState.value = _uiState.value.copy(hasCalendarPermission = granted)
+        setCalendarSuggestionsEnabled(granted)
     }
 
     fun setLocationResult(name: String, lat: Double, lon: Double) {
@@ -264,6 +290,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     companion object {
         val DEFAULT_ICON_PACK = Config.DEFAULT_ICON_PACK
+        private const val PREF_KEY_CALENDAR_SUGGESTIONS = "calendar_location_suggestions_enabled"
         private const val UPDATE_TIMEOUT_MS = 20_000L
     }
 }

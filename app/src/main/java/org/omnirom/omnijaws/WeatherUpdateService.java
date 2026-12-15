@@ -156,7 +156,33 @@ public class WeatherUpdateService extends JobService {
         if (!stored.startsWith("provider=")) {
             return !stored.equals(currentLocationSource(context));
         }
-        return !stored.equals(currentSource(context));
+        String current = currentSource(context);
+        if (stored.equals(current)) return false;
+        // China Weather (provider 5) transparently retries Open-Meteo (provider 3).
+        // Treat that cached fallback as current for this location until the next refresh.
+        if (current.startsWith("provider=5;")
+                && stored.equals(current.replace("provider=5;", "provider=3;"))) {
+            return false;
+        }
+        return true;
+    }
+
+    public static String getCachedProviderId(Context context) {
+        String currentProvider = prefs(context).getString(Config.PREF_KEY_PROVIDER, "1");
+        String stored = prefs(context).getString(PREF_KEY_DATA_SOURCE, null);
+        if (stored == null || !stored.startsWith("provider=")) return currentProvider;
+        int separator = stored.indexOf(';');
+        if (separator < 0 || separator + 1 >= stored.length()) return currentProvider;
+        String storedLocation = stored.substring(separator + 1);
+        if (!storedLocation.equals(currentLocationSource(context))) return currentProvider;
+        String storedProvider = stored.substring("provider=".length(), separator);
+        if (storedProvider.equals(currentProvider)) return storedProvider;
+        String current = currentSource(context);
+        if (current.startsWith("provider=5;")
+                && stored.equals(current.replace("provider=5;", "provider=3;"))) {
+            return "3";
+        }
+        return currentProvider;
     }
 
     public static void ensureDataSourceRecorded(Context context) {
@@ -423,11 +449,13 @@ public class WeatherUpdateService extends JobService {
                     int i = 0;
                     // retry max RETRY_MAX_NUM times
                     while (i < RETRY_MAX_NUM) {
+                        Location updateLocation = null;
+                        boolean usedOpenMeteoFallback = false;
                         if (!Config.isCustomLocation(ctx)) {
                             if (checkPermissions()) {
-                                Location location = getCurrentLocation();
-                                if (location != null) {
-                                    w = provider.getLocationWeather(location, Config.isMetric(ctx));
+                                updateLocation = getCurrentLocation();
+                                if (updateLocation != null) {
+                                    w = provider.getLocationWeather(updateLocation, Config.isMetric(ctx));
                                 } else {
                                     Log.w(TAG, "no location available (background location granted="
                                             + (checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
@@ -454,9 +482,21 @@ public class WeatherUpdateService extends JobService {
                             // we are outa here
                             break;
                         }
+                        if (w == null && !locationError && provider instanceof ChinaWeatherProvider) {
+                            OpenMeteoProvider fallback = new OpenMeteoProvider(ctx);
+                            if (Config.isCustomLocation(ctx)) {
+                                w = fallback.getCustomWeather(
+                                        Config.getLocationId(ctx), Config.isMetric(ctx));
+                            } else if (updateLocation != null) {
+                                w = fallback.getLocationWeather(updateLocation, Config.isMetric(ctx));
+                            }
+                            usedOpenMeteoFallback = w != null;
+                        }
                         if (w != null) {
                             Config.setWeatherData(ctx, w);
-                            prefs(ctx).edit().putString(PREF_KEY_DATA_SOURCE, source).commit();
+                            String actualSource = usedOpenMeteoFallback
+                                    ? source.replace("provider=5;", "provider=3;") : source;
+                            prefs(ctx).edit().putString(PREF_KEY_DATA_SOURCE, actualSource).commit();
                             WeatherContentProvider.updateCachedWeatherInfo(ctx);
                             WeatherAppWidgetProvider.updateAllWidgets(ctx);
                             // we are outa here
