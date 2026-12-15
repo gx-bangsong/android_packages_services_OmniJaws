@@ -6,7 +6,6 @@ package org.omnirom.omnijaws.standalone
 
 import android.Manifest
 import android.content.pm.PackageManager
-import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
