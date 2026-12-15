@@ -52,6 +52,38 @@ jobs:
             echo "::warning title=Android Emulator::KVM is unavailable; emulator will use software acceleration"
           fi
 
+      - name: Prepare UI test diagnostics
+        run: |
+          cat > "$RUNNER_TEMP/run-standalone-ui-tests.sh" <<'SH'
+          #!/usr/bin/env bash
+          set -o pipefail
+          log="$RUNNER_TEMP/standalone-ui-tests.log"
+          ./gradlew --no-daemon --console=plain :app:connectedStandaloneDebugAndroidTest 2>&1 | tee "$log"
+          status=$?
+          if [[ $status -ne 0 ]]; then
+            python3 - "$log" <<'PY'
+          import sys
+          from pathlib import Path
+
+          lines = Path(sys.argv[1]).read_text(errors="replace").splitlines()
+          markers = (
+              "FAILURE:", "What went wrong:", "Execution failed for task",
+              "e: ", "error:", "Caused by:", "AssertionError",
+              "AssertionFailedError", "expected:", "but was:", "FAILED",
+              "Tests run:", "INSTRUMENTATION_RESULT"
+          )
+          selected = [line for line in lines if any(marker in line for marker in markers)]
+          if not selected:
+              selected = lines[-40:]
+          for line in selected[-40:]:
+              escaped = line.replace("%", "%25")
+              print(f"::error title=Standalone UI test diagnostics::{escaped}")
+          PY
+          fi
+          exit "$status"
+          SH
+          chmod +x "$RUNNER_TEMP/run-standalone-ui-tests.sh"
+
       - name: Run standalone UI automation on an emulator
         uses: reactivecircus/android-emulator-runner@v2.38.0
         env:
@@ -69,13 +101,16 @@ jobs:
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: ./gradlew --no-daemon --console=plain :app:connectedStandaloneDebugAndroidTest
+          script: bash "$RUNNER_TEMP/run-standalone-ui-tests.sh"
 
       - name: Upload UI test results
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: omnijaws-standalone-ui-test-results-${{ github.sha }}
-          path: app/build/outputs/androidTest-results/connected/
+          path: |
+            app/build/outputs/androidTest-results/connected/
+            app/build/reports/androidTests/connected/
+            ${{ runner.temp }}/standalone-ui-tests.log
           if-no-files-found: ignore
           retention-days: 14
