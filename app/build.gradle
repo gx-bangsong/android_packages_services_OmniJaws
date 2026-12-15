@@ -16,7 +16,7 @@ def standaloneApplicationId = providers.gradleProperty('standaloneApplicationId'
 
 android {
     namespace 'org.omnirom.omnijaws'
-    compileSdk 35
+    compileSdk 36
 
     defaultConfig {
         applicationId 'org.omnirom.omnijaws'
