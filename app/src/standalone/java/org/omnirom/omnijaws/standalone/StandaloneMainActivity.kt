@@ -177,6 +177,9 @@ class StandaloneMainActivity : ComponentActivity() {
                     onCloseSettings = { state.update { it.copy(showSettings = false) } },
                     onSourceChanged = ::setSource,
                     onCalendarToggle = ::setCalendarSuggestionsEnabled,
+                    onCalendarSuggestionsChanged = { suggestions ->
+                        state.update { currentState -> currentState.copy(calendarSuggestions = suggestions) }
+                    },
                     onOpenLifeIndexes = {
                         state.update { it.copy(showSettings = false) }
                         startActivity(Intent(this, LifeIndexSettingsActivity::class.java))
@@ -387,6 +390,7 @@ private fun StandaloneHomeScreen(
     onCloseSettings: () -> Unit,
     onSourceChanged: (String) -> Unit,
     onCalendarToggle: (Boolean) -> Unit,
+    onCalendarSuggestionsChanged: (CalendarLocationSuggestions) -> Unit,
     onOpenLifeIndexes: () -> Unit,
     onSelectSavedPlace: (SavedLocation) -> Unit,
     onRemoveSavedPlace: (SavedLocation) -> Unit,
@@ -466,9 +470,7 @@ private fun StandaloneHomeScreen(
                 hasPermission = state.calendarPermission,
                 suggestions = state.calendarSuggestions,
                 savedPlaces = state.savedPlaces,
-                onSuggestionsChanged = { suggestions ->
-                    state.update { current -> current.copy(calendarSuggestions = suggestions) }
-                },
+                onSuggestionsChanged = onCalendarSuggestionsChanged,
                 onOpenSettings = onSettings,
                 onSelectSavedPlace = onSelectSavedPlace,
                 onFindWeatherManually = onFindCalendarWeather,
