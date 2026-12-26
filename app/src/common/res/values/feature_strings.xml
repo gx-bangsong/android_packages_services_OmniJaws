@@ -63,14 +63,14 @@
     <string name="omnijaws_life_summary_template_playful">{city} is serving {condition} at {temperature} (feels like {feels_like}). {tips}</string>
 
     <string name="omnijaws_calendar_suggestions_title">Calendar place suggestions</string>
-    <string name="omnijaws_calendar_suggestions_summary">Optional: suggest places from events in the next seven days. Titles are matched on-device. Tapping View weather sends the selected place to Android's Geocoder (which may use network services), then uses its coordinates with your weather provider.</string>
+    <string name="omnijaws_calendar_suggestions_summary">Optional: suggest places from events in the next seven days. Titles are matched on-device. Tapping View weather sends the selected place to Android\'s Geocoder (which may use network services), then uses its coordinates with your weather provider.</string>
     <string name="omnijaws_calendar_suggestions_permission">Allow calendar access to show local place suggestions.</string>
     <string name="omnijaws_calendar_suggestions_title_card">From your calendar</string>
     <string name="omnijaws_calendar_suggestion_event_count">%1$d upcoming event(s)</string>
     <string name="omnijaws_calendar_show_weather">View weather</string>
     <string name="omnijaws_calendar_location_unresolved">Could not resolve this calendar location. Try selecting it manually.</string>
     <string name="omnijaws_calendar_save_place">Save place</string>
-    <string name="omnijaws_calendar_privacy_note">Event titles are matched on-device and are never shared. When you tap View weather, only the selected location is passed to Android's Geocoder (which may use network services); its coordinates are then used by your weather provider.</string>
+    <string name="omnijaws_calendar_privacy_note">Event titles are matched on-device and are never shared. When you tap View weather, only the selected location is passed to Android\'s Geocoder (which may use network services); its coordinates are then used by your weather provider.</string>
     <string name="omnijaws_saved_places">Saved places</string>
     <string name="omnijaws_saved_place_added">Place saved</string>
     <string name="omnijaws_saved_place_limit">You can save up to 12 places.</string>
