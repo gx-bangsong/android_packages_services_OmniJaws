@@ -15,6 +15,10 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.charset.StandardCharsets
 import java.text.SimpleDateFormat
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.OffsetDateTime
+import java.time.ZoneId
 import java.util.Calendar
 import java.util.Collections
 import java.util.Locale
@@ -28,12 +32,20 @@ internal data class StandaloneForecast(
     val conditionCode: Int
 )
 
+internal data class StandaloneHourlyForecast(
+    val timestampMillis: Long,
+    val temperatureC: Float?,
+    val condition: String,
+    val conditionCode: Int
+)
+
 internal data class StandaloneWeather(
     val location: SavedPlace,
     val snapshot: WeatherSnapshot,
     val source: String,
     val conditionCode: Int,
-    val daily: List<StandaloneForecast>
+    val daily: List<StandaloneForecast>,
+    val hourly: List<StandaloneHourlyForecast> = emptyList()
 )
 
 internal data class SavedPlace(val name: String, val latitude: Double, val longitude: Double)
@@ -75,12 +87,13 @@ internal object StandaloneWeatherRepository {
         val condition = weather.optString("info")
         val currentCode = chinaIconCode(weather.optString("img"), condition)
         val daily = parseChinaForecast(root.optJSONArray("weather"))
-        val hourly = root.optJSONArray("hourly_forecast")
+        val hourlyJson = root.optJSONArray("hourly_forecast")
+        val hourly = parseChinaHourlyForecasts(hourlyJson)
         val forecastCodes = buildList {
             daily.take(2).forEach { add(it.conditionCode) }
-            if (hourly != null) {
-                for (i in 0 until minOf(hourly.length(), 24)) {
-                    val hour = hourly.optJSONObject(i) ?: continue
+            if (hourlyJson != null) {
+                for (i in 0 until minOf(hourlyJson.length(), 24)) {
+                    val hour = hourlyJson.optJSONObject(i) ?: continue
                     add(chinaIconCode(hour.optString("img"), hour.optString("info")))
                 }
             }
@@ -101,7 +114,7 @@ internal object StandaloneWeatherRepository {
             visibilityKm = null,
             precipitationLikely = precipLikely
         )
-        return StandaloneWeather(place, snapshot, SOURCE_CHINA, currentCode, daily)
+        return StandaloneWeather(place, snapshot, SOURCE_CHINA, currentCode, daily, hourly)
     }
 
     private fun loadOpenMeteo(place: SavedPlace): StandaloneWeather {
@@ -142,7 +155,14 @@ internal object StandaloneWeatherRepository {
             visibilityKm = visibility?.takeIf { it.isFinite() },
             precipitationLikely = precipLikely
         )
-        return StandaloneWeather(place, snapshot, SOURCE_OPEN_METEO, mapWmoToCode(code), daily)
+        return StandaloneWeather(
+            place,
+            snapshot,
+            SOURCE_OPEN_METEO,
+            mapWmoToCode(code),
+            daily,
+            parseOpenMeteoHourlyForecasts(root)
+        )
     }
 
     private fun parseChinaForecast(array: JSONArray?): List<StandaloneForecast> {
@@ -161,6 +181,7 @@ internal object StandaloneWeatherRepository {
             if (day.length() < 3 || night.length() < 3) continue
             val dayTemp = day.optString(2).toFloatOrNull() ?: continue
             val nightTemp = night.optString(2).toFloatOrNull() ?: continue
+            if (!dayTemp.isFinite() || !nightTemp.isFinite()) continue
             val condition = day.optString(1)
             result += StandaloneForecast(
                 date = date,
@@ -173,6 +194,77 @@ internal object StandaloneWeatherRepository {
         }
         return result
     }
+
+    private fun parseChinaHourlyForecasts(hourly: JSONArray?): List<StandaloneHourlyForecast> {
+        if (hourly == null) return emptyList()
+
+        val chinaTimezone = TimeZone.getTimeZone("Asia/Shanghai")
+        val clock = Calendar.getInstance(chinaTimezone)
+        val now = System.currentTimeMillis()
+        val startingHour = clock.get(Calendar.HOUR_OF_DAY)
+        var previousHour = -1
+        val result = mutableListOf<StandaloneHourlyForecast>()
+
+        for (i in 0 until hourly.length()) {
+            if (result.size >= 24) break
+            val item = hourly.optJSONObject(i) ?: continue
+            val hour = item.optString("hour").toIntOrNull() ?: continue
+            val temperature = item.optString("temperature").toFloatOrNull() ?: continue
+            if (hour !in 0..23 || !temperature.isFinite()) continue
+
+            if (previousHour >= 0 && hour < previousHour) clock.add(Calendar.DATE, 1)
+            if (previousHour < 0 && hour < startingHour && startingHour - hour > 6) {
+                clock.add(Calendar.DATE, 1)
+            }
+            clock.set(Calendar.HOUR_OF_DAY, hour)
+            clock.set(Calendar.MINUTE, 0)
+            clock.set(Calendar.SECOND, 0)
+            clock.set(Calendar.MILLISECOND, 0)
+            val timestamp = clock.timeInMillis
+            previousHour = hour
+            if (timestamp < now - 60L * 60L * 1000L) continue
+
+            val condition = item.optString("info")
+            result += StandaloneHourlyForecast(
+                timestampMillis = timestamp,
+                temperatureC = temperature,
+                condition = condition,
+                conditionCode = chinaIconCode(item.optString("img"), condition)
+            )
+        }
+        return result
+    }
+
+    private fun parseOpenMeteoHourlyForecasts(root: JSONObject): List<StandaloneHourlyForecast> {
+        val hourly = root.optJSONObject("hourly") ?: return emptyList()
+        val times = hourly.optJSONArray("time") ?: return emptyList()
+        val temperatures = hourly.optJSONArray("temperature_2m") ?: return emptyList()
+        val codes = hourly.optJSONArray("weather_code") ?: return emptyList()
+        val zone = runCatching { ZoneId.of(root.optString("timezone", "UTC")) }
+            .getOrElse { ZoneId.systemDefault() }
+        val now = System.currentTimeMillis()
+        val result = mutableListOf<StandaloneHourlyForecast>()
+
+        for (i in 0 until minOf(times.length(), temperatures.length(), codes.length())) {
+            val timestamp = parseWeatherTimestamp(times.optString(i), zone) ?: continue
+            if (timestamp < now - 60L * 60L * 1000L) continue
+            val temperature = temperatures.optDouble(i, Double.NaN).toFloat().takeIf { it.isFinite() }
+            val code = codes.optInt(i, -1)
+            result += StandaloneHourlyForecast(
+                timestampMillis = timestamp,
+                temperatureC = temperature,
+                condition = conditionForWmo(code),
+                conditionCode = mapWmoToCode(code)
+            )
+            if (result.size >= 24) break
+        }
+        return result
+    }
+
+    private fun parseWeatherTimestamp(value: String, zone: ZoneId): Long? =
+        runCatching { Instant.parse(value).toEpochMilli() }.getOrNull()
+            ?: runCatching { OffsetDateTime.parse(value).toInstant().toEpochMilli() }.getOrNull()
+            ?: runCatching { LocalDateTime.parse(value).atZone(zone).toInstant().toEpochMilli() }.getOrNull()
 
     private fun parseOpenMeteoForecast(daily: JSONObject): List<StandaloneForecast> {
         val times = daily.optJSONArray("time") ?: return emptyList()

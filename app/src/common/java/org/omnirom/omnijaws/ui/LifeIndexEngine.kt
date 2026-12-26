@@ -4,6 +4,7 @@
  */
 package org.omnirom.omnijaws.ui
 
+import java.text.Normalizer
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -79,6 +80,30 @@ data class LifeIndexResult(
 )
 
 object LifeIndexEngine {
+    private val calendarKeywordsByIndex = linkedMapOf(
+        "clothing" to listOf(
+            "clothing", "what to wear", "outfit", "dress code", "jacket", "coat", "warm clothes",
+            "穿衣", "穿搭", "衣服", "外套", "保暖"
+        ),
+        "umbrella" to listOf(
+            "umbrella", "rain", "rainy", "rainstorm", "showers", "wet weather",
+            "雨伞", "下雨", "雨天", "降雨", "雷雨", "暴雨", "雨衣", "雨具"
+        ),
+        "uv" to listOf(
+            "uv", "ultraviolet", "sunscreen", "sunblock", "spf", "sun protection", "sunburn",
+            "防晒", "紫外线", "日晒", "晒太阳"
+        ),
+        "outdoor" to listOf(
+            "outdoor", "picnic", "hike", "hiking", "trek", "camp", "camping", "jog", "jogging",
+            "run", "running", "walk", "walking", "cycling", "bike ride", "gardening",
+            "野餐", "露营", "徒步", "登山", "户外", "慢跑", "骑行", "散步"
+        ),
+        "carwash" to listOf(
+            "car wash", "carwash", "wash the car", "wash car", "clean the car", "vehicle wash",
+            "洗车", "汽车清洗"
+        )
+    )
+
     fun evaluate(
         snapshot: WeatherSnapshot,
         definitions: List<LifeIndexDefinition>
@@ -99,6 +124,47 @@ object LifeIndexEngine {
             )
         }
         .toList()
+
+    /** Match event titles locally; only built-in index IDs are returned, never the title text. */
+    fun matchCalendarKeywords(titles: Iterable<String>): Set<String> {
+        val normalizedTitles = titles.asSequence()
+            .map(::normalizeCalendarTitle)
+            .filter { it.isNotEmpty() }
+            .toList()
+        if (normalizedTitles.isEmpty()) return emptySet()
+
+        return calendarKeywordsByIndex.mapNotNullTo(linkedSetOf()) { (indexId, keywords) ->
+            indexId.takeIf {
+                normalizedTitles.any { title -> keywords.any { title.containsCalendarKeyword(it) } }
+            }
+        }
+    }
+
+    /** Keep matching indexes first while preserving the configured order within each group. */
+    fun prioritizeCalendarMatches(
+        results: List<LifeIndexResult>,
+        matchedIndexIds: Set<String>
+    ): List<LifeIndexResult> = results.withIndex()
+        .sortedWith(
+            compareBy<IndexedValue<LifeIndexResult>> { if (it.value.id in matchedIndexIds) 0 else 1 }
+                .thenBy { it.index }
+        )
+        .map { it.value }
+
+    private fun normalizeCalendarTitle(value: String): String =
+        Normalizer.normalize(value, Normalizer.Form.NFKC)
+            .lowercase(Locale.ROOT)
+            .replace(Regex("\\s+"), " ")
+            .trim()
+
+    private fun String.containsCalendarKeyword(keyword: String): Boolean {
+        val normalizedKeyword = normalizeCalendarTitle(keyword)
+        if (normalizedKeyword.firstOrNull()?.code?.let { it > 127 } == true) {
+            return contains(normalizedKeyword)
+        }
+        val pattern = Regex("(?<![\\p{L}\\p{N}])${Regex.escape(normalizedKeyword)}(?![\\p{L}\\p{N}])")
+        return pattern.containsMatchIn(this)
+    }
 
     fun renderSummary(
         template: String,

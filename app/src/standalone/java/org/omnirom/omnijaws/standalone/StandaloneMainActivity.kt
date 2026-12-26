@@ -15,22 +15,23 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.CalendarContract
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AddLocationAlt
+import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Settings
@@ -47,6 +48,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -77,15 +79,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.omnirom.omnijaws.R
 import org.omnirom.omnijaws.ui.CalendarLocationSuggestion
+import org.omnirom.omnijaws.ui.CalendarLocationGeocoder
 import org.omnirom.omnijaws.ui.CalendarLocationSuggestionReader
+import org.omnirom.omnijaws.ui.CalendarLocationSuggestions
 import org.omnirom.omnijaws.ui.LifeIndexEngine
 import org.omnirom.omnijaws.ui.LifeIndexSettingsActivity
 import org.omnirom.omnijaws.ui.LifeIndexSettingsStore
-import org.omnirom.omnijaws.ui.LifeIndexDefinition
-import org.omnirom.omnijaws.ui.LifeIndexResult
 import org.omnirom.omnijaws.ui.SavedLocation
 import org.omnirom.omnijaws.ui.SavedLocationsStore
-import org.omnirom.omnijaws.ui.WeatherMetric
 import org.omnirom.omnijaws.ui.WeatherSnapshot
 import org.omnirom.omnijaws.ui.OmniJawsPortableTheme
 import java.text.DateFormat
@@ -93,7 +94,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.function.Consumer
 
-private enum class PickerPurpose { CURRENT, SAVE_ONLY, CURRENT_AND_SAVE }
+private enum class PickerPurpose { CURRENT, SAVE_ONLY }
 
 private data class StandaloneUiState(
     val activePlace: SavedPlace? = null,
@@ -103,6 +104,7 @@ private data class StandaloneUiState(
     val sourcePreference: String = StandaloneWeatherRepository.SOURCE_OPEN_METEO,
     val calendarEnabled: Boolean = false,
     val calendarPermission: Boolean = false,
+    val calendarSuggestions: CalendarLocationSuggestions = CalendarLocationSuggestions(),
     val savedPlaces: List<SavedLocation> = emptyList(),
     val showSettings: Boolean = false
 )
@@ -128,10 +130,6 @@ class StandaloneMainActivity : ComponentActivity() {
                 SavedLocationsStore.save(this, SavedLocation(name, lat, lon))
                 state.update { it.copy(savedPlaces = SavedLocationsStore.get(this)) }
             }
-            PickerPurpose.CURRENT_AND_SAVE -> {
-                SavedLocationsStore.save(this, SavedLocation(name, lat, lon))
-                activate(place)
-            }
             PickerPurpose.CURRENT -> activate(place)
         }
     }
@@ -150,13 +148,15 @@ class StandaloneMainActivity : ComponentActivity() {
         state.update {
             it.copy(
                 calendarEnabled = granted,
-                calendarPermission = granted
+                calendarPermission = granted,
+                calendarSuggestions = if (granted) it.calendarSuggestions else CalendarLocationSuggestions()
             )
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         val currentPlace = StandalonePreferences.activePlace(this)
         state.value = StandaloneUiState(
             activePlace = currentPlace,
@@ -186,7 +186,7 @@ class StandaloneMainActivity : ComponentActivity() {
                         SavedLocationsStore.remove(this, it.id)
                         state.update { currentState -> currentState.copy(savedPlaces = SavedLocationsStore.get(this)) }
                     },
-                    onFindCalendarWeather = { launchLocationPicker(PickerPurpose.CURRENT_AND_SAVE) },
+                    onFindCalendarWeather = { openCalendarLocation(it) },
                     onSaveCalendarPlace = { launchLocationPicker(PickerPurpose.SAVE_ONLY) }
                 )
             }
@@ -203,7 +203,12 @@ class StandaloneMainActivity : ComponentActivity() {
         }
         val saved = SavedLocationsStore.get(this)
         state.update { current ->
-            current.copy(calendarPermission = granted, calendarEnabled = enabled, savedPlaces = saved)
+            current.copy(
+                calendarPermission = granted,
+                calendarEnabled = enabled,
+                calendarSuggestions = if (enabled) current.calendarSuggestions else CalendarLocationSuggestions(),
+                savedPlaces = saved
+            )
         }
     }
 
@@ -247,7 +252,9 @@ class StandaloneMainActivity : ComponentActivity() {
     private fun setCalendarSuggestionsEnabled(enabled: Boolean) {
         if (!enabled) {
             StandalonePreferences.setCalendarEnabled(this, false)
-            state.update { it.copy(calendarEnabled = false) }
+            state.update {
+                it.copy(calendarEnabled = false, calendarSuggestions = CalendarLocationSuggestions())
+            }
             return
         }
         if (CalendarLocationSuggestionReader.hasPermission(this)) {
@@ -255,6 +262,27 @@ class StandaloneMainActivity : ComponentActivity() {
             state.update { it.copy(calendarEnabled = true, calendarPermission = true) }
         } else {
             calendarPermission.launch(Manifest.permission.READ_CALENDAR)
+        }
+    }
+
+    private fun openCalendarLocation(suggestion: CalendarLocationSuggestion) {
+        lifecycleScope.launch {
+            val resolved = CalendarLocationGeocoder.resolve(applicationContext, suggestion.location)
+            if (resolved == null) {
+                Toast.makeText(
+                    this@StandaloneMainActivity,
+                    R.string.omnijaws_calendar_location_unresolved,
+                    Toast.LENGTH_LONG
+                ).show()
+                return@launch
+            }
+            val place = SavedPlace(resolved.name, resolved.latitude, resolved.longitude)
+            SavedLocationsStore.save(
+                this@StandaloneMainActivity,
+                SavedLocation(place.name, place.latitude, place.longitude)
+            )
+            state.update { it.copy(savedPlaces = SavedLocationsStore.get(this@StandaloneMainActivity)) }
+            activate(place)
         }
     }
 
@@ -362,10 +390,12 @@ private fun StandaloneHomeScreen(
     onOpenLifeIndexes: () -> Unit,
     onSelectSavedPlace: (SavedLocation) -> Unit,
     onRemoveSavedPlace: (SavedLocation) -> Unit,
-    onFindCalendarWeather: () -> Unit,
-    onSaveCalendarPlace: () -> Unit
+    onFindCalendarWeather: (CalendarLocationSuggestion) -> Unit,
+    onSaveCalendarPlace: (CalendarLocationSuggestion) -> Unit
 ) {
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        contentColor = MaterialTheme.colorScheme.onSurface,
         topBar = {
             TopAppBar(
                 title = { Text(state.activePlace?.name ?: stringResource(R.string.standalone_app_name)) },
@@ -379,20 +409,30 @@ private fun StandaloneHomeScreen(
                     IconButton(onClick = onSettings) {
                         Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.omnijaws_standalone_settings))
                     }
-                }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer
+                )
             )
         }
     ) { padding ->
         Column(
-            modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             if (state.activePlace == null) {
                 EmptyLocationCard(onUseDeviceLocation, onPickLocation)
             }
             if (state.isLoading) {
-                Card(modifier = Modifier.fillMaxWidth()) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceBright),
+                    shape = MaterialTheme.shapes.extraLarge
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(24.dp),
                         horizontalArrangement = Arrangement.Center,
@@ -404,33 +444,31 @@ private fun StandaloneHomeScreen(
                 }
             }
             state.error?.let { error ->
-                Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+                    shape = MaterialTheme.shapes.extraLarge
+                ) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(error, color = MaterialTheme.colorScheme.onErrorContainer)
-                        OutlinedButton(onClick = onPickLocation) { Text(stringResource(R.string.omnijaws_standalone_search_location)) }
+                        OutlinedButton(onClick = onPickLocation) {
+                            Text(stringResource(R.string.omnijaws_standalone_search_location))
+                        }
                     }
                 }
             }
             state.weather?.let { weather ->
-                CurrentConditionsCard(weather)
-                StandaloneLifeIndexCard(weather.snapshot)
-                DailyForecastSection(weather.daily)
-                Text(
-                    when (weather.source) {
-                        StandaloneWeatherRepository.SOURCE_CHINA -> stringResource(R.string.omnijaws_standalone_unofficial_note)
-                        StandaloneWeatherRepository.SOURCE_OPEN_METEO_FALLBACK -> stringResource(R.string.omnijaws_standalone_fallback_note)
-                        else -> "Open-Meteo · weather forecast data"
-                    },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
+                StandaloneWeatherSummary(weather)
+                StandaloneLifeIndexCard(weather.snapshot, state.calendarSuggestions)
             }
             StandaloneCalendarSuggestions(
                 enabled = state.calendarEnabled,
                 hasPermission = state.calendarPermission,
+                suggestions = state.calendarSuggestions,
                 savedPlaces = state.savedPlaces,
+                onSuggestionsChanged = { suggestions ->
+                    state.update { current -> current.copy(calendarSuggestions = suggestions) }
+                },
                 onOpenSettings = onSettings,
                 onSelectSavedPlace = onSelectSavedPlace,
                 onFindWeatherManually = onFindCalendarWeather,
@@ -438,6 +476,21 @@ private fun StandaloneHomeScreen(
             )
             if (state.savedPlaces.isNotEmpty()) {
                 SavedPlacesSection(state.savedPlaces, onSelectSavedPlace, onRemoveSavedPlace)
+            }
+            state.weather?.let { weather ->
+                StandaloneHourlyForecastCard(weather.hourly)
+                StandaloneDailyForecastCard(weather)
+                StandaloneDetailCardsGrid(weather)
+                Text(
+                    when (weather.source) {
+                        StandaloneWeatherRepository.SOURCE_CHINA -> stringResource(R.string.omnijaws_standalone_unofficial_note)
+                        StandaloneWeatherRepository.SOURCE_OPEN_METEO_FALLBACK -> stringResource(R.string.omnijaws_standalone_fallback_note)
+                        else -> stringResource(R.string.omnijaws_standalone_openmeteo_attribution)
+                    },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
@@ -455,7 +508,11 @@ private fun StandaloneHomeScreen(
 
 @Composable
 private fun EmptyLocationCard(onUseDeviceLocation: () -> Unit, onPickLocation: () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceBright),
+        shape = MaterialTheme.shapes.extraLarge
+    ) {
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(stringResource(R.string.omnijaws_standalone_permission))
             Button(onClick = onUseDeviceLocation, modifier = Modifier.fillMaxWidth()) {
@@ -470,57 +527,10 @@ private fun EmptyLocationCard(onUseDeviceLocation: () -> Unit, onPickLocation: (
 }
 
 @Composable
-private fun CurrentConditionsCard(weather: StandaloneWeather) {
-    val temp = weather.snapshot.temperatureC
-    val feels = weather.snapshot.feelsLikeC
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-    ) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(stringResource(R.string.omnijaws_standalone_current_conditions), style = MaterialTheme.typography.titleMedium)
-            Text(
-                temp?.let { "${it.toInt()}°C" } ?: "–",
-                style = MaterialTheme.typography.displayMedium,
-                fontWeight = FontWeight.Light,
-                color = MaterialTheme.colorScheme.onPrimaryContainer
-            )
-            Text(weather.snapshot.condition, style = MaterialTheme.typography.titleLarge)
-            if (feels != null) Text("Feels like ${feels.toInt()}°C")
-            Text(
-                listOfNotNull(
-                    weather.snapshot.humidity?.let { "Humidity ${it.toInt()}%" },
-                    weather.snapshot.windSpeedKmh?.let { "Wind ${it.toInt()} km/h" }
-                ).joinToString("  ·  "),
-                style = MaterialTheme.typography.bodyMedium
-            )
-        }
-    }
-}
-
-@Composable
-private fun DailyForecastSection(forecasts: List<StandaloneForecast>) {
-    if (forecasts.isEmpty()) return
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(stringResource(R.string.omnijaws_standalone_daily_forecast), style = MaterialTheme.typography.titleMedium)
-            forecasts.forEach { forecast ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(forecast.date, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                    Text(forecast.condition, modifier = Modifier.weight(1.2f), style = MaterialTheme.typography.bodySmall)
-                    Text("${forecast.lowC.toInt()}° / ${forecast.highC.toInt()}°", style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun StandaloneLifeIndexCard(snapshot: WeatherSnapshot) {
+private fun StandaloneLifeIndexCard(
+    snapshot: WeatherSnapshot,
+    calendarSuggestions: CalendarLocationSuggestions
+) {
     val context = LocalContext.current
     val preferences = remember(context) { PreferenceManager.getDefaultSharedPreferences(context) }
     var definitions by remember(context) { mutableStateOf(LifeIndexSettingsStore.definitions(context)) }
@@ -539,25 +549,39 @@ private fun StandaloneLifeIndexCard(snapshot: WeatherSnapshot) {
     }
     if (!summaryEnabled) return
     val results = remember(snapshot, definitions) { LifeIndexEngine.evaluate(snapshot, definitions) }
-    val summary = remember(snapshot, results, template) {
+    val matchedIndexIds = remember(calendarSuggestions) { calendarSuggestions.matchedLifeIndexIds }
+    val prioritizedResults = remember(results, matchedIndexIds) {
+        LifeIndexEngine.prioritizeCalendarMatches(results, matchedIndexIds)
+    }
+    val summary = remember(snapshot, prioritizedResults, template) {
         LifeIndexEngine.renderSummary(
             template,
             snapshot,
             snapshot.temperatureC?.let { "${it.toInt()}°C" }.orEmpty(),
             snapshot.feelsLikeC?.let { "${it.toInt()}°C" }.orEmpty(),
-            results
+            prioritizedResults
         )
     }
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+        shape = MaterialTheme.shapes.extraLarge
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.omnijaws_life_index_settings_title), style = MaterialTheme.typography.titleMedium)
-            Text(summary, style = MaterialTheme.typography.bodyLarge)
-            results.take(3).forEach { Text("${it.name}: ${it.message}", style = MaterialTheme.typography.bodySmall) }
-            if (results.isEmpty()) Text(stringResource(R.string.omnijaws_life_index_empty), style = MaterialTheme.typography.bodySmall)
-            Text(stringResource(R.string.omnijaws_life_index_disclaimer), style = MaterialTheme.typography.bodySmall)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Outlined.Lightbulb,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+                Text(
+                    stringResource(R.string.omnijaws_life_index_settings_title),
+                    modifier = Modifier.padding(start = 8.dp),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+            }
+            Text(summary, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
         }
     }
 }
@@ -566,22 +590,24 @@ private fun StandaloneLifeIndexCard(snapshot: WeatherSnapshot) {
 private fun StandaloneCalendarSuggestions(
     enabled: Boolean,
     hasPermission: Boolean,
+    suggestions: CalendarLocationSuggestions,
     savedPlaces: List<SavedLocation>,
+    onSuggestionsChanged: (CalendarLocationSuggestions) -> Unit,
     onOpenSettings: () -> Unit,
     onSelectSavedPlace: (SavedLocation) -> Unit,
-    onFindWeatherManually: () -> Unit,
-    onSaveManually: () -> Unit
+    onFindWeatherManually: (CalendarLocationSuggestion) -> Unit,
+    onSaveManually: (CalendarLocationSuggestion) -> Unit
 ) {
     val context = LocalContext.current
-    var suggestions by remember { mutableStateOf(emptyList<CalendarLocationSuggestion>()) }
     val lifecycleOwner = LocalLifecycleOwner.current
     val coroutineScope = rememberCoroutineScope()
     DisposableEffect(context, lifecycleOwner, enabled, hasPermission) {
         val readSuggestions = {
             coroutineScope.launch {
-                suggestions = if (enabled && CalendarLocationSuggestionReader.hasPermission(context)) {
+                val updated = if (enabled && CalendarLocationSuggestionReader.hasPermission(context)) {
                     withContext(Dispatchers.IO) { CalendarLocationSuggestionReader.readNextWeek(context) }
-                } else emptyList()
+                } else CalendarLocationSuggestions()
+                onSuggestionsChanged(updated)
             }
         }
         val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
@@ -607,18 +633,20 @@ private fun StandaloneCalendarSuggestions(
             lifecycleOwner.lifecycle.removeObserver(lifecycleObserver)
         }
     }
-    if (!enabled) return
-    Card(modifier = Modifier.fillMaxWidth()) {
+    if (!enabled || (hasPermission && suggestions.locations.isEmpty())) return
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceBright),
+        shape = MaterialTheme.shapes.extraLarge
+    ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(stringResource(R.string.omnijaws_calendar_suggestions_title_card), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.omnijaws_calendar_privacy_note), style = MaterialTheme.typography.bodySmall)
             if (!hasPermission) {
                 Text(stringResource(R.string.omnijaws_calendar_suggestions_permission))
                 TextButton(onClick = onOpenSettings) { Text(stringResource(R.string.omnijaws_standalone_settings)) }
-            } else if (suggestions.isEmpty()) {
-                Text(stringResource(R.string.omnijaws_calendar_suggestions_empty))
             } else {
-                suggestions.forEach { suggestion ->
+                suggestions.locations.forEach { suggestion ->
                     val saved = savedPlaces.firstOrNull { normalizeName(it.name) == normalizeName(suggestion.location) }
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(suggestion.location, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
@@ -633,8 +661,8 @@ private fun StandaloneCalendarSuggestions(
                                 Button(onClick = { onSelectSavedPlace(saved) }) { Text(stringResource(R.string.omnijaws_calendar_show_weather)) }
                                 Text(stringResource(R.string.omnijaws_saved_place_added), modifier = Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.bodySmall)
                             } else {
-                                Button(onClick = onFindWeatherManually) { Text(stringResource(R.string.omnijaws_calendar_show_weather)) }
-                                OutlinedButton(onClick = onSaveManually) { Text(stringResource(R.string.omnijaws_calendar_save_place)) }
+                                Button(onClick = { onFindWeatherManually(suggestion) }) { Text(stringResource(R.string.omnijaws_calendar_show_weather)) }
+                                OutlinedButton(onClick = { onSaveManually(suggestion) }) { Text(stringResource(R.string.omnijaws_calendar_save_place)) }
                             }
                         }
                     }
@@ -650,7 +678,11 @@ private fun SavedPlacesSection(
     onSelect: (SavedLocation) -> Unit,
     onRemove: (SavedLocation) -> Unit
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceBright),
+        shape = MaterialTheme.shapes.extraLarge
+    ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(stringResource(R.string.omnijaws_saved_places), style = MaterialTheme.typography.titleMedium)
             places.forEach { place ->

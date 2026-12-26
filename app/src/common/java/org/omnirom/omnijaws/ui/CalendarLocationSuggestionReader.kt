@@ -12,13 +12,19 @@ import android.util.Log
 import java.util.Calendar
 import java.util.Locale
 
- data class CalendarLocationSuggestion(
+data class CalendarLocationSuggestion(
     val location: String,
     val startsAt: Long,
     val eventCount: Int
 )
 
-/** Reads only the event-location field from the on-device calendar. No calendar data is uploaded. */
+/** Title matches include all upcoming events; [locations] contains only non-empty event locations. */
+data class CalendarLocationSuggestions(
+    val locations: List<CalendarLocationSuggestion> = emptyList(),
+    val matchedLifeIndexIds: Set<String> = emptySet()
+)
+
+/** Reads event locations and titles locally; titles are immediately reduced to built-in index IDs. */
 object CalendarLocationSuggestionReader {
     private const val TAG = "CalendarLocationReader"
     private const val LOOKAHEAD_DAYS = 7
@@ -27,8 +33,8 @@ object CalendarLocationSuggestionReader {
     fun hasPermission(context: Context): Boolean =
         context.checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
 
-    fun readNextWeek(context: Context, now: Long = System.currentTimeMillis()): List<CalendarLocationSuggestion> {
-        if (!hasPermission(context)) return emptyList()
+    fun readNextWeek(context: Context, now: Long = System.currentTimeMillis()): CalendarLocationSuggestions {
+        if (!hasPermission(context)) return CalendarLocationSuggestions()
         val endCalendar = Calendar.getInstance().apply {
             timeInMillis = now
             add(Calendar.DATE, LOOKAHEAD_DAYS)
@@ -40,31 +46,35 @@ object CalendarLocationSuggestionReader {
             .build()
         val projection = arrayOf(
             CalendarContract.Instances.BEGIN,
-            CalendarContract.Events.EVENT_LOCATION
+            CalendarContract.Events.EVENT_LOCATION,
+            CalendarContract.Events.TITLE
         )
-        val selection = "${CalendarContract.Events.EVENT_LOCATION} IS NOT NULL AND " +
-            "${CalendarContract.Events.EVENT_LOCATION} != ''"
         val grouped = linkedMapOf<String, MutableSuggestion>()
+        val matchedLifeIndexIds = linkedSetOf<String>()
 
         try {
             context.contentResolver.query(
                 uri,
                 projection,
-                selection,
+                null,
                 null,
                 "${CalendarContract.Instances.BEGIN} ASC"
             )?.use { cursor ->
                 val locationColumn = cursor.getColumnIndex(CalendarContract.Events.EVENT_LOCATION)
+                val titleColumn = cursor.getColumnIndex(CalendarContract.Events.TITLE)
                 val beginColumn = cursor.getColumnIndex(CalendarContract.Instances.BEGIN)
-                if (locationColumn < 0 || beginColumn < 0) return emptyList()
+                if (beginColumn < 0) return CalendarLocationSuggestions()
                 while (cursor.moveToNext()) {
+                    val start = cursor.getLong(beginColumn)
+                    if (start < now || start > end) continue
+                    val title = if (titleColumn >= 0) cursor.getString(titleColumn).orEmpty().take(200) else ""
+                    matchedLifeIndexIds.addAll(LifeIndexEngine.matchCalendarKeywords(listOf(title)))
+                    if (locationColumn < 0) continue
                     val location = cursor.getString(locationColumn)
                         ?.replace(Regex("\\s+"), " ")
                         ?.trim()
                         ?.takeIf { it.isNotEmpty() && it.length <= 160 }
                         ?: continue
-                    val start = cursor.getLong(beginColumn)
-                    if (start < now || start > end) continue
                     val key = location.lowercase(Locale.ROOT)
                     val existing = grouped[key]
                     if (existing == null) {
@@ -77,16 +87,19 @@ object CalendarLocationSuggestionReader {
             }
         } catch (e: SecurityException) {
             Log.i(TAG, "Calendar permission was revoked while reading suggestions")
-            return emptyList()
+            return CalendarLocationSuggestions()
         } catch (e: Exception) {
             Log.w(TAG, "Unable to read local calendar locations", e)
-            return emptyList()
+            return CalendarLocationSuggestions()
         }
 
-        return grouped.values
-            .sortedBy { it.startsAt }
-            .take(MAX_SUGGESTIONS)
-            .map { CalendarLocationSuggestion(it.location, it.startsAt, it.count) }
+        return CalendarLocationSuggestions(
+            locations = grouped.values
+                .sortedBy { it.startsAt }
+                .take(MAX_SUGGESTIONS)
+                .map { CalendarLocationSuggestion(it.location, it.startsAt, it.count) },
+            matchedLifeIndexIds = matchedLifeIndexIds
+        )
     }
 
     private data class MutableSuggestion(

@@ -99,8 +99,8 @@ fun WeatherDashboardScreen(
     onOpenLocationSettings: () -> Unit,
     onRequestLocationPermission: () -> Unit,
     onSelectSavedLocation: (SavedLocation) -> Unit,
-    onFindCalendarLocationForWeather: () -> Unit,
-    onFindCalendarLocationToSave: () -> Unit,
+    onFindCalendarLocationForWeather: (CalendarLocationSuggestion) -> Unit,
+    onFindCalendarLocationToSave: (CalendarLocationSuggestion) -> Unit,
     iconPack: String,
     iconTheme: Int,
     getConditionIcon: (Int) -> Drawable?
@@ -397,8 +397,8 @@ private fun WeatherContent(
     getConditionIcon: (Int) -> Drawable?,
     onOpenSettings: () -> Unit,
     onSelectSavedLocation: (SavedLocation) -> Unit,
-    onFindCalendarLocationForWeather: () -> Unit,
-    onFindCalendarLocationToSave: () -> Unit,
+    onFindCalendarLocationForWeather: (CalendarLocationSuggestion) -> Unit,
+    onFindCalendarLocationToSave: (CalendarLocationSuggestion) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val providerName = providerDisplayName(weather.provider)

@@ -66,6 +66,30 @@ class LifeIndexEngineTest {
     }
 
     @Test
+    fun matchesCalendarKeywordsAndPinsRelevantBuiltinIndexes() {
+        val matched = LifeIndexEngine.matchCalendarKeywords(
+            listOf("Rainy commute", "Afternoon picnic", "Pack sunscreen", "洗车预约")
+        )
+        assertEquals(setOf("umbrella", "outdoor", "uv", "carwash"), matched)
+        assertEquals(setOf("clothing"), LifeIndexEngine.matchCalendarKeywords(listOf("冬季穿衣提醒")))
+        assertEquals(setOf("umbrella", "outdoor"), LifeIndexEngine.matchCalendarKeywords(listOf("雨天徒步")))
+        assertTrue(LifeIndexEngine.matchCalendarKeywords(listOf("Brainstorm planning")).isEmpty())
+
+        val results = LifeIndexEngine.evaluate(
+            snapshot,
+            listOf(
+                rule("clothing", WeatherMetric.FEELS_LIKE, RuleOperator.LESS_THAN, 10f, true),
+                rule("umbrella", WeatherMetric.PRECIPITATION_LIKELY, RuleOperator.EQUALS, 1f, true),
+                rule("uv", WeatherMetric.UV_INDEX, RuleOperator.GREATER_OR_EQUAL, 6f, true)
+            )
+        )
+        assertEquals(
+            listOf("umbrella", "uv", "clothing"),
+            LifeIndexEngine.prioritizeCalendarMatches(results, setOf("uv", "umbrella")).map { it.id }
+        )
+    }
+
+    @Test
     fun formatsBooleanAndNumericRuleReadings() {
         assertEquals("是", LifeIndexEngine.formatRuleValue(1f, WeatherMetric.PRECIPITATION_LIKELY))
         assertEquals("18km/h", LifeIndexEngine.formatRuleValue(18f, WeatherMetric.WIND_SPEED))

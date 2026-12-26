@@ -63,14 +63,14 @@
     <string name="omnijaws_life_summary_template_playful">{city} is serving {condition} at {temperature} (feels like {feels_like}). {tips}</string>
 
     <string name="omnijaws_calendar_suggestions_title">Calendar place suggestions</string>
-    <string name="omnijaws_calendar_suggestions_summary">Optional: suggest locations from events in the next seven days. Calendar event locations are read on-device only and are never uploaded.</string>
+    <string name="omnijaws_calendar_suggestions_summary">Optional: suggest places from events in the next seven days. Titles are matched on-device. Tapping View weather sends the selected place to Android's Geocoder (which may use network services), then uses its coordinates with your weather provider.</string>
     <string name="omnijaws_calendar_suggestions_permission">Allow calendar access to show local place suggestions.</string>
-    <string name="omnijaws_calendar_suggestions_empty">No events with a location were found in the next seven days.</string>
     <string name="omnijaws_calendar_suggestions_title_card">From your calendar</string>
     <string name="omnijaws_calendar_suggestion_event_count">%1$d upcoming event(s)</string>
     <string name="omnijaws_calendar_show_weather">View weather</string>
+    <string name="omnijaws_calendar_location_unresolved">Could not resolve this calendar location. Try selecting it manually.</string>
     <string name="omnijaws_calendar_save_place">Save place</string>
-    <string name="omnijaws_calendar_privacy_note">Suggestions use only the location field of local calendar events. Event details stay on this device. To look up an unmatched place, choose or search for it manually; event text is never sent to the search service.</string>
+    <string name="omnijaws_calendar_privacy_note">Event titles are matched on-device and are never shared. When you tap View weather, only the selected location is passed to Android's Geocoder (which may use network services); its coordinates are then used by your weather provider.</string>
     <string name="omnijaws_saved_places">Saved places</string>
     <string name="omnijaws_saved_place_added">Place saved</string>
     <string name="omnijaws_saved_place_limit">You can save up to 12 places.</string>
@@ -93,4 +93,26 @@
     <string name="omnijaws_standalone_search">Search</string>
     <string name="omnijaws_standalone_use_place">Use this place</string>
     <string name="omnijaws_standalone_remove">Remove</string>
+    <string name="omnijaws_standalone_unknown_condition">Weather</string>
+    <string name="omnijaws_standalone_low">Low</string>
+    <string name="omnijaws_standalone_high">High</string>
+    <string name="omnijaws_standalone_hour_now">Now</string>
+    <string name="omnijaws_standalone_hourly_forecast">Hourly forecast</string>
+    <string name="omnijaws_standalone_today">Today</string>
+    <string name="omnijaws_standalone_show_more">Show more</string>
+    <string name="omnijaws_standalone_show_less">Show less</string>
+    <string name="omnijaws_standalone_feels_like">Feels like</string>
+    <string name="omnijaws_standalone_uv_index">UV index</string>
+    <string name="omnijaws_standalone_humidity">Humidity</string>
+    <string name="omnijaws_standalone_wind">Wind</string>
+    <string name="omnijaws_standalone_visibility">Visibility</string>
+    <string name="omnijaws_standalone_precipitation">Precipitation</string>
+    <string name="omnijaws_standalone_precipitation_likely">Likely</string>
+    <string name="omnijaws_standalone_precipitation_unlikely">Not expected</string>
+    <string name="omnijaws_standalone_uv_low">Low</string>
+    <string name="omnijaws_standalone_uv_moderate">Moderate</string>
+    <string name="omnijaws_standalone_uv_high">High</string>
+    <string name="omnijaws_standalone_uv_very_high">Very high</string>
+    <string name="omnijaws_standalone_uv_extreme">Extreme</string>
+    <string name="omnijaws_standalone_openmeteo_attribution">Open-Meteo · weather forecast data</string>
 </resources>
